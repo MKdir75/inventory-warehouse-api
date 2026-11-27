@@ -1,0 +1,53 @@
+name: Deploy Inventory API
+
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inventory-api-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to AWS EC2
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker
+        shell: bash
+        run: |
+          docker --version
+          docker compose version
+
+      - name: Build and Start Containers
+        shell: bash
+        run: |
+          set -e
+          docker compose up -d --build
+
+      - name: Apply Database Migrations
+        shell: bash
+        run: |
+          set -e
+          docker compose exec -T web python manage.py migrate --noinput
+
+      - name: Collect Static Files
+        shell: bash
+        run: |
+          set -e
+          docker compose exec -T web python manage.py collectstatic --noinput
+
+      - name: Verify Running Containers
+        shell: bash
+        run: |
+          docker compose ps

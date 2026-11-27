@@ -1,0 +1,11 @@
+Django>=5.2,<5.3
+djangorestframework
+djangorestframework-simplejwt
+psycopg[binary]
+django-filter
+django-cors-headers
+python-decouple
+gunicorn
+pytest
+pytest-django
+whitenoise
