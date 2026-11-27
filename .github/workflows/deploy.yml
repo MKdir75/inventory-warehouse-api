@@ -17,15 +17,47 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to AWS EC2
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: [self-hosted, Linux, X64, inventory-api]
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Create Production Environment File
+        shell: bash
+        env:
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          ALLOWED_HOSTS: ${{ secrets.ALLOWED_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          test -n "$DJANGO_SECRET_KEY"
+          test -n "$DB_PASSWORD"
+          test -n "$DB_NAME"
+          test -n "$DB_USER"
+          test -n "$ALLOWED_HOSTS"
+
+          printf '%s\n' \
+            "SECRET_KEY=$DJANGO_SECRET_KEY" \
+            "DEBUG=False" \
+            "ALLOWED_HOSTS=$ALLOWED_HOSTS" \
+            "DB_NAME=$DB_NAME" \
+            "DB_USER=$DB_USER" \
+            "DB_PASSWORD=$DB_PASSWORD" \
+            "DB_HOST=db" \
+            "DB_PORT=5432" \
+            "JWT_ACCESS_TOKEN_LIFETIME_MINUTES=30" \
+            "JWT_REFRESH_TOKEN_LIFETIME_DAYS=7" \
+            "TIME_ZONE=Asia/Dhaka" > .env
+
       - name: Verify Docker
         shell: bash
         run: |
+          set -e
           docker --version
           docker compose version
 
@@ -50,4 +82,5 @@ jobs:
       - name: Verify Running Containers
         shell: bash
         run: |
+          set -e
           docker compose ps
