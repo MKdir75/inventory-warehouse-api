@@ -132,3 +132,52 @@ def test_token_refresh(api_client, test_user):
 
     assert response.status_code == status.HTTP_200_OK
     assert "access" in response.data
+
+
+@pytest.mark.django_db
+def test_user_cannot_change_own_role(
+    api_client,
+    test_user,
+):
+    api_client.force_authenticate(user=test_user)
+
+    response = api_client.patch(
+        "/api/auth/profile/",
+        {
+            "role": "ADMIN",
+        },
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    test_user.refresh_from_db()
+
+    assert test_user.role == User.Role.VIEWER
+    assert response.data["role"] == User.Role.VIEWER
+
+
+@pytest.mark.django_db
+def test_registration_cannot_assign_admin_role(api_client):
+
+    payload = {
+        "username": "malicious_user",
+        "email": "malicious@example.com",
+        "password": "StrongPassword123!",
+        "password2": "StrongPassword123!",
+        "role": "ADMIN",
+    }
+
+    response = api_client.post(
+        "/api/auth/register/",
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+
+    user = User.objects.get(
+        username="malicious_user"
+    )
+
+    assert user.role == User.Role.VIEWER

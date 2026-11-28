@@ -292,3 +292,202 @@ def test_unauthenticated_user_cannot_view_stock(
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+
+
+
+@pytest.mark.django_db
+def test_staff_cannot_create_product(
+    api_client,
+    staff_user,
+):
+    api_client.force_authenticate(user=staff_user)
+
+    payload = {
+        "sku": "PROD-STAFF",
+        "name": "Staff Product",
+        "unit": "PCS",
+    }
+
+    response = api_client.post(
+        reverse("product-list"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+
+@pytest.mark.django_db
+def test_manager_can_add_stock(
+    api_client,
+    manager_user,
+    product,
+    warehouse,
+):
+    api_client.force_authenticate(user=manager_user)
+
+    payload = {
+        "product": product.id,
+        "warehouse": warehouse.id,
+        "quantity": 15,
+    }
+
+    response = api_client.post(
+        reverse("stock-stock-in"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    stock = Stock.objects.get(
+        product=product,
+        warehouse=warehouse,
+    )
+
+    assert stock.quantity == 15
+
+
+@pytest.mark.django_db
+def test_admin_can_create_product(
+    api_client,
+    db,
+):
+    admin_user = User.objects.create_user(
+        username="inventory_admin",
+        email="admin@example.com",
+        password="StrongPassword123!",
+        role=User.Role.ADMIN,
+    )
+
+    api_client.force_authenticate(user=admin_user)
+
+    payload = {
+        "sku": "PROD-ADMIN",
+        "name": "Admin Product",
+        "unit": "PCS",
+    }
+
+    response = api_client.post(
+        reverse("product-list"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+
+    assert Product.objects.filter(
+        sku="PROD-ADMIN"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_admin_can_add_stock(
+    api_client,
+    product,
+    warehouse,
+    db,
+):
+    admin_user = User.objects.create_user(
+        username="stock_admin",
+        email="stockadmin@example.com",
+        password="StrongPassword123!",
+        role=User.Role.ADMIN,
+    )
+
+    api_client.force_authenticate(user=admin_user)
+
+    payload = {
+        "product": product.id,
+        "warehouse": warehouse.id,
+        "quantity": 25,
+    }
+
+    response = api_client.post(
+        reverse("stock-stock-in"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_200_OK
+
+    stock = Stock.objects.get(
+        product=product,
+        warehouse=warehouse,
+    )
+
+    assert stock.quantity == 25
+
+
+@pytest.mark.django_db
+def test_viewer_cannot_remove_stock(
+    api_client,
+    viewer_user,
+    product,
+    warehouse,
+):
+    Stock.objects.create(
+        product=product,
+        warehouse=warehouse,
+        quantity=20,
+    )
+
+    api_client.force_authenticate(user=viewer_user)
+
+    payload = {
+        "product": product.id,
+        "warehouse": warehouse.id,
+        "quantity": 5,
+    }
+
+    response = api_client.post(
+        reverse("stock-stock-out"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    stock = Stock.objects.get(
+        product=product,
+        warehouse=warehouse,
+    )
+
+    assert stock.quantity == 20
+
+
+@pytest.mark.django_db
+def test_viewer_cannot_adjust_stock(
+    api_client,
+    viewer_user,
+    product,
+    warehouse,
+):
+    Stock.objects.create(
+        product=product,
+        warehouse=warehouse,
+        quantity=20,
+    )
+
+    api_client.force_authenticate(user=viewer_user)
+
+    payload = {
+        "product": product.id,
+        "warehouse": warehouse.id,
+        "quantity": 50,
+    }
+
+    response = api_client.post(
+        reverse("stock-adjust"),
+        payload,
+        format="json",
+    )
+
+    assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    stock = Stock.objects.get(
+        product=product,
+        warehouse=warehouse,
+    )
+
+    assert stock.quantity == 20
